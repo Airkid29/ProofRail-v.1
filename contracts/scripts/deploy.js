@@ -1,27 +1,29 @@
-const hre = require("hardhat");
-const fs  = require("fs");
-const path = require("path");
+import hh from "hardhat";
+import { ethers } from "ethers";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 async function main() {
-  console.log("🚀 Deploying ProofRail to", hre.network.name, "...");
-  const [deployer] = await hre.ethers.getSigners();
-  console.log("Deployer:", deployer.address);
+  const targetNetwork = process.env.HARDHAT_NETWORK || "default";
+  console.log("🚀 Deploying ProofRail to", targetNetwork, "...");
 
-  const ProofRail = await hre.ethers.getContractFactory("ProofRail");
-  const contract  = await ProofRail.deploy();
+  const connection = await hh.network.connect(targetNetwork);
+  const provider = new ethers.BrowserProvider(connection.provider);
+  const signer = await provider.getSigner();
+  console.log("Deployer:", await signer.getAddress());
+
+  const artifact = await hh.artifacts.readArtifact("ProofRail");
+  const factory = new ethers.ContractFactory(artifact.abi, artifact.bytecode, signer);
+  const contract = await factory.deploy();
   await contract.waitForDeployment();
 
   const address = await contract.getAddress();
   console.log("✅ ProofRail deployed at:", address);
   console.log("🔗", `https://sepolia.etherscan.io/address/${address}`);
-
-  // Lire l'ABI compilé
-  const artifact = JSON.parse(
-    fs.readFileSync(
-      path.join(__dirname, "../artifacts/contracts/ProofRail.sol/ProofRail.json"),
-      "utf8"
-    )
-  );
 
   const abiFile = JSON.stringify({ address, abi: artifact.abi }, null, 2);
 

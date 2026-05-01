@@ -18,7 +18,7 @@ Escrow onchain + vérification IA + réputation immuable.
 
 cd contracts && npm install
 Local : npx hardhat node (terminal séparé)
-Deploy local : npm run deploy:local
+Deploy local : npm run deploy:locals
 Deploy Sepolia : npm run deploy:sepolia
 
 ### 2. Backend
