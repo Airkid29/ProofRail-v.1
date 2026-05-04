@@ -13,13 +13,16 @@ const AppContext = createContext();
 export function AppProvider({ children }) {
   const [theme, setTheme] = useState("dark"); // dark | light
   const [userType, setUserType] = useState("guest"); // sponsor | contributor | admin | guest
+  const [rawUserRole, setRawUserRole] = useState("guest");
   const [account, setAccount] = useState(null);
   const [mounted, setMounted] = useState(false);
 
   // Hydrate from localStorage
   useEffect(() => {
     const savedTheme = localStorage.getItem("app-theme") || "dark";
+    const savedRole = localStorage.getItem("app-role") || "guest";
     setTheme(savedTheme);
+    setRawUserRole(savedRole);
     document.documentElement.setAttribute("data-theme", savedTheme);
     setMounted(true);
   }, []);
@@ -32,12 +35,18 @@ export function AppProvider({ children }) {
     document.documentElement.setAttribute("data-theme", newTheme);
   };
 
+  // Set user role
+  const setUserRole = (role) => {
+    setRawUserRole(role);
+    localStorage.setItem("app-role", role);
+  };
+
   // Determine user type based on account and activity
   const determineUserType = (addr) => {
     if (!addr) return "guest";
     // In production, check user role from DB
-    // For now: simple logic
-    return "contributor"; // Default to contributor for now
+    // For now: use saved role or default
+    return rawUserRole === "sponsor" ? "sponsor" : "contributor";
   };
 
   // Set account info
@@ -46,6 +55,8 @@ export function AppProvider({ children }) {
     if (addr) setUserType(determineUserType(addr));
   };
 
+  const isAdmin = rawUserRole === "admin";
+
   return (
     <AppContext.Provider
       value={{
@@ -53,9 +64,12 @@ export function AppProvider({ children }) {
         toggleTheme,
         userType,
         setUserType,
+        rawUserRole,
+        setUserRole,
         account,
         setAccountInfo,
         mounted,
+        isAdmin,
       }}
     >
       {children}

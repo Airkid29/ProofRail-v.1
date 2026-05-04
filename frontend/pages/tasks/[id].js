@@ -418,26 +418,38 @@ export default function TaskDetail() {
       )}
 
       {canSubmit && (
-        <form onSubmit={handleSubmit} className="card" style={{ padding: "24px 28px" }}>
-          <h3 style={{ fontFamily: "var(--sans)", fontWeight: 700, fontSize: 16, color: "var(--text)", marginBottom: 16 }}>
-            Soumettre le livrable
-          </h3>
-          <textarea
-            className="input"
-            rows={6}
-            placeholder="Collez votre travail, liens ou preuves…"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            required
-            disabled={submitting}
-            style={{ marginBottom: 12 }}
-          />
-          {error && <p style={{ color: "var(--red)", fontSize: 13, marginBottom: 12 }}>{error}</p>}
+        <>
+          <div className="card" style={{ padding: "24px", textAlign: "center", background: "rgba(29,158,117,0.05)", border: "1px solid rgba(29,158,117,0.2)", marginBottom: 20 }}>
+            <p style={{ color: "var(--text)", marginBottom: 12, fontSize: 14, fontWeight: 600 }}>
+              Préférez-vous un formulaire détaillé avec guide complet?
+            </p>
+            <Link href={`/tasks/${id}/submit`}>
+              <button type="button" className="btn-primary" style={{ padding: "10px 24px" }}>
+                Aller au formulaire de soumission complète →
+              </button>
+            </Link>
+          </div>
 
-          {submitting && submitStepInfo.label && (
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--teal)", marginBottom: 8 }}>
-                {submitStep !== "done" && <div className="spinner" />}
+          <form onSubmit={handleSubmit} className="card" style={{ padding: "24px 28px" }}>
+            <h3 style={{ fontFamily: "var(--sans)", fontWeight: 700, fontSize: 16, color: "var(--text)", marginBottom: 16 }}>
+              Soumettre le livrable
+            </h3>
+            <textarea
+              className="input"
+              rows={6}
+              placeholder="Collez votre travail, liens ou preuves…"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              required
+              disabled={submitting}
+              style={{ marginBottom: 12 }}
+            />
+            {error && <p style={{ color: "var(--red)", fontSize: 13, marginBottom: 12 }}>{error}</p>}
+
+            {submitting && submitStepInfo.label && (
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--teal)", marginBottom: 8 }}>
+                  {submitStep !== "done" && <div className="spinner" />}
                 {submitStepInfo.label}
               </div>
               <div style={{ width: "100%", height: 6, background: "var(--border)", borderRadius: 3, overflow: "hidden" }}>
@@ -461,7 +473,8 @@ export default function TaskDetail() {
               {submitting ? "Envoi…" : "Soumettre & lancer la vérification IA"}
             </button>
           </div>
-        </form>
+          </form>
+        </>
       )}
 
       {shouldPollAi && (

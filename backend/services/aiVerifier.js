@@ -62,6 +62,44 @@ async function withRetry(fn, label = "API call") {
 }
 
 /**
+ * Call DeepSeek API (lightweight & reliable)
+ */
+async function callDeepSeek(userPrompt) {
+  const apiKey = process.env.DEEPSEEK_API_KEY;
+  if (!apiKey) throw new Error("DEEPSEEK_API_KEY not configured");
+
+  const payload = {
+    model: "deepseek-chat",
+    messages: [
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: userPrompt }
+    ],
+    max_tokens: 1000,
+    temperature: 0.2,
+    top_p: 0.95
+  };
+
+  const response = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${apiKey}`
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(`DeepSeek API error: ${error.error?.message || response.statusText}`);
+  }
+
+  const data = await response.json();
+  const text = data.choices?.[0]?.message?.content;
+  if (!text) throw new Error("No content in DeepSeek response");
+  return text;
+}
+
+/**
  * Call Google Gemini API
  */
 async function callGemini(userPrompt) {
@@ -139,7 +177,9 @@ async function callAnthropic(userPrompt) {
 async function callAIProvider(userPrompt) {
   const provider = AI_PROVIDER.toLowerCase();
 
-  if (provider === "gemini") {
+  if (provider === "deepseek") {
+    return await withRetry(() => callDeepSeek(userPrompt), "DeepSeek API");
+  } else if (provider === "gemini") {
     return await withRetry(() => callGemini(userPrompt), "Gemini API");
   } else if (provider === "anthropic" || provider === "claude") {
     return await withRetry(() => callAnthropic(userPrompt), "Anthropic API");

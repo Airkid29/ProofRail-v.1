@@ -160,6 +160,45 @@ router.patch("/:id/chain", (req, res) => {
 });
 
 /**
+ * PATCH /api/tasks/:id/accept - Accept a task as contributor
+ */
+router.patch("/:id/accept", authenticateToken, (req, res) => {
+  try {
+    const taskId = parseInt(req.params.id);
+    const { contributor_address } = req.body;
+    
+    if (!taskId || !contributor_address || !isValidAddress(contributor_address))
+      return res.status(400).json({ error: "Invalid contributor_address" });
+    
+    const task = queryOne("SELECT * FROM tasks WHERE id = ?", [taskId]);
+    if (!task) 
+      return res.status(404).json({ error: "Task not found" });
+    if (task.status !== "open")
+      return res.status(400).json({ error: `Task is not open (status: ${task.status})` });
+    if (task.sponsor_address?.toLowerCase() === contributor_address.toLowerCase())
+      return res.status(400).json({ error: "Sponsor cannot accept their own task" });
+    
+    // Check if already accepted by someone
+    if (task.contributor_address && task.contributor_address !== contributor_address)
+      return res.status(400).json({ error: "Task already accepted by another contributor" });
+    
+    // Update task with contributor and mark as in-progress
+    run(
+      "UPDATE tasks SET contributor_address=?, status='inprogress', updated_at=unixepoch() WHERE id=?",
+      [contributor_address.toLowerCase(), taskId]
+    );
+    
+    const updated = queryOne("SELECT * FROM tasks WHERE id = ?", [taskId]);
+    console.log(`[Tasks PATCH /accept] Task #${taskId} accepted by ${contributor_address}`);
+    
+    res.json({ success: true, data: updated, message: "Task accepted successfully" });
+  } catch (err) {
+    console.error("[Tasks PATCH /accept]", err.message);
+    res.status(500).json({ success: false, error: "Failed to accept task" });
+  }
+});
+
+/**
  * POST /api/tasks/:id/submit - Submit deliverable
  */
 router.post("/:id/submit", authenticateToken, async (req, res) => {
@@ -253,6 +292,8 @@ router.post("/:id/release", authenticateToken, async (req, res) => {
 
 async function triggerAiVerification(task, submissionId, content) {
   try {
+    console.log(`[AI] Starting verification for submission #${submissionId}, task #${task.id}`);
+    
     const result = await verifySubmission({
       taskTitle:    task.title,
       taskDesc:     task.description,
@@ -260,6 +301,11 @@ async function triggerAiVerification(task, submissionId, content) {
       submission:   content
     });
 
+    console.log(`[AI] Verification complete — score=${result.score}, decision=${result.decision}`);
+
+    const submission = queryOne("SELECT * FROM submissions WHERE id = ?", [submissionId]);
+
+    // Update submission with AI results
     run(
       `UPDATE submissions SET
         ai_score=?, ai_decision=?, ai_explanation=?, ai_suggestions=?,
@@ -271,20 +317,78 @@ async function triggerAiVerification(task, submissionId, content) {
        submissionId]
     );
 
-    if (result.decision === "validated" && task.chain_task_id)
-      await releasePayment(task.chain_task_id, result.score);
-    else if (result.decision === "needs_revision")
+    // Handle decision and trigger onchain actions
+    if (result.decision === "validated") {
+      console.log(`[AI] Task VALIDATED - releasing payment...`);
+      
+      // Update local reputation
+      if (submission?.contributor_address) {
+        const earnedWei = task.reward_wei || "0";
+        const rep = queryOne("SELECT * FROM reputation WHERE address = ?", [submission.contributor_address]);
+        if (rep) {
+          run(
+            `UPDATE reputation SET tasks_completed=?, total_earned_wei=?, reputation_score=?, last_updated=unixepoch()
+             WHERE address=?`,
+            [rep.tasks_completed + 1, (BigInt(rep.total_earned_wei || '0') + BigInt(earnedWei)).toString(), 
+             Math.min(1000, (rep.tasks_completed + 1) * 100), submission.contributor_address]
+          );
+        } else {
+          run(
+            `INSERT INTO reputation (address, tasks_completed, total_earned_wei, reputation_score) VALUES (?, 1, ?, 100)`,
+            [submission.contributor_address, earnedWei]
+          );
+        }
+      }
+      
+      if (task.chain_task_id) {
+        try {
+          const txHash = await releasePayment(task.chain_task_id, result.score);
+          console.log(`[AI] Payment released - tx: ${txHash}`);
+        } catch (err) {
+          console.error(`[AI] Payment release failed:`, err.message);
+          run("UPDATE submissions SET status='payment_failed' WHERE id=?", [submissionId]);
+        }
+      } else {
+        console.warn(`[AI] No chain_task_id for task #${task.id} - payment cannot be released`);
+      }
+      run("UPDATE tasks SET status='validated', updated_at=unixepoch() WHERE id=?", [task.id]);
+    } else if (result.decision === "needs_revision") {
+      console.log(`[AI] Task needs REVISION`);
       run("UPDATE tasks SET status='needs_revision', updated_at=unixepoch() WHERE id=?", [task.id]);
-    else if (result.decision === "rejected") {
-      if (task.chain_task_id) await rejectOnChain(task.chain_task_id, result.score, result.explanation);
+    } else if (result.decision === "rejected") {
+      console.log(`[AI] Task REJECTED`);
+      
+      // Update local reputation
+      if (submission?.contributor_address) {
+        const rep = queryOne("SELECT * FROM reputation WHERE address = ?", [submission.contributor_address]);
+        if (rep) {
+          run(
+            `UPDATE reputation SET tasks_rejected=?, reputation_score=?, last_updated=unixepoch()
+             WHERE address=?`,
+            [rep.tasks_rejected + 1, Math.max(0, (rep.tasks_completed * 100 - (rep.tasks_rejected + 1) * 30)), submission.contributor_address]
+          );
+        } else {
+          run(
+            `INSERT INTO reputation (address, tasks_rejected, tasks_completed, reputation_score) VALUES (?, 1, 0, 0)`,
+            [submission.contributor_address]
+          );
+        }
+      }
+      
+      if (task.chain_task_id) {
+        try {
+          const txHash = await rejectOnChain(task.chain_task_id, result.score, result.explanation);
+          console.log(`[AI] Rejection recorded - tx: ${txHash}`);
+        } catch (err) {
+          console.error(`[AI] Rejection recording failed:`, err.message);
+        }
+      }
       run("UPDATE tasks SET status='rejected', updated_at=unixepoch() WHERE id=?", [task.id]);
     }
 
-    if (result.decision === "validated")
-      run("UPDATE tasks SET status='validated', updated_at=unixepoch() WHERE id=?", [task.id]);
-
+    console.log(`[AI] Verification completed successfully for submission #${submissionId}`);
   } catch (err) {
-    console.error("[AI] Error:", err.message);
+    console.error(`[AI] Verification error for submission #${submissionId}:`, err.message);
     run("UPDATE submissions SET status='error' WHERE id=?", [submissionId]);
   }
 }

@@ -21,7 +21,7 @@ export default function Signup() {
   const [success, setSuccess] = useState("");
 
   if (session) {
-    router.push("/");
+    router.push("/dashboard");
     return null;
   }
 
@@ -59,7 +59,7 @@ export default function Signup() {
             email: formData.email,
             password: formData.password,
             redirect: true,
-            callbackUrl: "/",
+            callbackUrl: "/dashboard",
           });
         }, 2000);
       }
@@ -75,7 +75,12 @@ export default function Signup() {
   const handleGoogleSignUp = async () => {
     setLoading(true);
     try {
-      await signIn("google", { redirect: false });
+      const result = await signIn("google", { redirect: false });
+      if (result?.ok) {
+        router.push("/dashboard");
+      } else if (result?.error) {
+        setError("Google sign-up failed: " + result.error);
+      }
     } catch (err) {
       setError("Google sign-up failed");
     } finally {

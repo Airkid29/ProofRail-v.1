@@ -82,9 +82,39 @@ WARNING: Funds sent on live network to accounts with publicly known private keys
   From:                0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266
   Value:               0 ETH
   Gas used:            2222675 of 2222675
-  Block #1:            0x941dc462966f493ef5d95c3554dc65af3cf3ebc7a5d98c0eeb2dbbb9521ed621
+  Block #1:            0x5e5417774f62abdfaeca23ee152e9e5c73773ac82937171e2c063e6488c0685e
 
 [32meth_chainId[0m
 [32meth_getTransactionByHash[0m
 [32meth_chainId[0m
 [32meth_getTransactionReceipt[0m
+[32meth_chainId[0m
+[32meth_call[0m
+  Contract call:       ProofRail#getReputation
+  From:                0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266
+  To:                  0x5fbdb2315678afecb367f032d93f642f64180aa3
+
+[32meth_chainId[0m
+[32meth_call[0m
+  Contract call:       ProofRail#getReputation
+  From:                0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266
+  To:                  0x5fbdb2315678afecb367f032d93f642f64180aa3
+
+[32meth_chainId[0m
+[32meth_call[0m
+  Contract call:       ProofRail#getReputation
+  From:                0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266
+  To:                  0x5fbdb2315678afecb367f032d93f642f64180aa3
+
+[32meth_chainId[0m
+[32meth_call[0m
+  Contract call:       ProofRail#getReputation
+  From:                0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266
+  To:                  0x5fbdb2315678afecb367f032d93f642f64180aa3
+
+[32meth_chainId[0m
+[32meth_call[0m
+  Contract call:       ProofRail#getReputation
+  From:                0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266
+  To:                  0x5fbdb2315678afecb367f032d93f642f64180aa3
+

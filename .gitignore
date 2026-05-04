@@ -3,4 +3,8 @@ node_modules/
 dist/
 build/
 .env
+FINAL_DEPLOYMENT_GUIDE.md
+HACKATHON_FIXES.md
+HACKATHON_SUBMISSION_CHECKLIST.md
+PROJECT_HEALTH_CHECK.md
 Authentification.md
